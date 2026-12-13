@@ -3,6 +3,9 @@ package com.example.data
 import com.example.data.model.BetMarketType
 import com.example.data.model.BettingTip
 import com.example.data.model.MatchEventItem
+import com.example.data.model.PackageResultLeg
+import com.example.data.model.PackageResultSummary
+import com.example.data.model.ResultOutcome
 import com.example.data.model.TipPackageBundle
 import com.example.data.model.TipPackageTier
 import kotlin.math.abs
@@ -18,6 +21,58 @@ object TipEngine {
         return TipPackageTier.entries.map { tier ->
             buildBundleForTier(tier, ordered)
         }
+    }
+
+    fun buildTierResults(finishedMatches: List<MatchEventItem>): List<PackageResultSummary> {
+        val validFinished = finishedMatches.filter {
+            it.isFinished && it.homeScore != null && it.awayScore != null
+        }
+        if (validFinished.isEmpty()) return emptyList()
+
+        return TipPackageTier.entries.map { tier ->
+            val bundle = buildBundleForTier(tier, validFinished)
+            val legs = bundle.tips.map { tip ->
+                val h = tip.match.homeScore ?: 0
+                val a = tip.match.awayScore ?: 0
+                val outcome = evaluateFinishedOutcome(tip.marketType, h, a)
+                PackageResultLeg(
+                    id = "res_${tip.id}",
+                    match = tip.match,
+                    marketTitle = tip.marketTitle,
+                    marketType = tip.marketType,
+                    odds = tip.odds,
+                    outcome = outcome
+                )
+            }
+            PackageResultSummary(
+                tier = tier,
+                legs = legs,
+                combinedOdds = bundle.combinedOdds,
+                wonCount = legs.count { it.outcome == ResultOutcome.WON },
+                totalLegs = legs.size
+            )
+        }
+    }
+
+    fun evaluateFinishedOutcome(
+        marketType: BetMarketType,
+        homeScore: Int,
+        awayScore: Int
+    ): ResultOutcome {
+        val total = homeScore + awayScore
+        val won = when (marketType) {
+            BetMarketType.HOME_WIN -> homeScore > awayScore
+            BetMarketType.AWAY_WIN -> awayScore > homeScore
+            BetMarketType.DRAW -> homeScore == awayScore
+            BetMarketType.HOME_OR_DRAW -> homeScore >= awayScore
+            BetMarketType.AWAY_OR_DRAW -> awayScore >= homeScore
+            BetMarketType.OVER_1_5 -> total >= 2
+            BetMarketType.OVER_2_5 -> total >= 3
+            BetMarketType.UNDER_3_5 -> total <= 3
+            BetMarketType.BTTS_YES -> homeScore >= 1 && awayScore >= 1
+            BetMarketType.HOME_AND_OVER_1_5 -> homeScore > awayScore && total >= 2
+        }
+        return if (won) ResultOutcome.WON else ResultOutcome.LOST
     }
 
     private fun buildBundleForTier(

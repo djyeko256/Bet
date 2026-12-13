@@ -21,7 +21,10 @@ data class MatchEventItem(
     val awayTeam: TeamInfo,
     val homeOddsDecimal: Double?,
     val drawOddsDecimal: Double?,
-    val awayOddsDecimal: Double?
+    val awayOddsDecimal: Double?,
+    val homeScore: Int? = null,
+    val awayScore: Int? = null,
+    val isFinished: Boolean = false
 )
 
 enum class TipPackageTier(
@@ -87,8 +90,8 @@ enum class TipPackageTier(
     MEGA50(
         id = "pkg_mega50",
         packageNumber = 5,
-        badge = "MEGA50+",
-        title = "MEGA50+ Package",
+        badge = "ODD50+",
+        title = "ODD50+ (MEGA50+)",
         subtitle = "50+ Mega Jackpot Slip",
         targetOddsLabel = "50.00+",
         targetMinOdds = 50.00,
@@ -137,3 +140,28 @@ data class TipPackageBundle(
     val combinedOdds: Double,
     val avgConfidence: Int
 )
+
+enum class ResultOutcome {
+    WON,
+    LOST
+}
+
+data class PackageResultLeg(
+    val id: String,
+    val match: MatchEventItem,
+    val marketTitle: String,
+    val marketType: BetMarketType,
+    val odds: Double,
+    val outcome: ResultOutcome
+)
+
+data class PackageResultSummary(
+    val tier: TipPackageTier,
+    val legs: List<PackageResultLeg>,
+    val combinedOdds: Double,
+    val wonCount: Int,
+    val totalLegs: Int
+) {
+    val isFullWin: Boolean
+        get() = totalLegs > 0 && wonCount == totalLegs
+}

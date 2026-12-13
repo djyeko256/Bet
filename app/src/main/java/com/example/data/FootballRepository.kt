@@ -15,6 +15,11 @@ import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+data class FootballFeedData(
+    val upcomingFixtures: List<MatchEventItem>,
+    val finishedMatches: List<MatchEventItem>
+)
+
 class FootballRepository(
     private val api: EspnSoccerApi = EspnSoccerApi.create()
 ) {
@@ -29,76 +34,103 @@ class FootballRepository(
         "usa.1" to "MLS"
     )
 
-    suspend fun fetchFixtures(): Result<List<MatchEventItem>> = runCatching {
+    suspend fun fetchFeedData(): Result<FootballFeedData> = runCatching {
+        val yesterdayStr = formatEspnDateOffset(-1)
+        val twoDaysAgoStr = formatEspnDateOffset(-2)
         val todayStr = formatEspnDateOffset(0)
         val tomorrowStr = formatEspnDateOffset(1)
         val dayAfterStr = formatEspnDateOffset(2)
 
-        val fetched = coroutineScope {
-            val leagueRequests = leagueTargets.drop(1).flatMap { (slug, fallbackName) ->
-                listOf(
+        val upcomingCollected = mutableListOf<MatchEventItem>()
+        val finishedCollected = mutableListOf<MatchEventItem>()
+
+        coroutineScope {
+            val upcomingLeagueJobs = leagueTargets.drop(1).flatMap { (slug, fallbackName) ->
+                listOf(todayStr, tomorrowStr).map { dateStr ->
                     async {
-                        runCatching { api.getScoreboard(slug, todayStr) }.getOrNull()
-                            ?.let { Triple(slug, fallbackName, it) }
-                    },
-                    async {
-                        runCatching { api.getScoreboard(slug, tomorrowStr) }.getOrNull()
+                        runCatching { api.getScoreboard(slug, dateStr) }.getOrNull()
                             ?.let { Triple(slug, fallbackName, it) }
                     }
-                )
-            }
-
-            val items = mutableListOf<MatchEventItem>()
-            leagueRequests.awaitAll().filterNotNull().forEach { (slug, fallbackName, resp) ->
-                val leagueName = resp.leagues?.firstOrNull()?.name ?: fallbackName
-                resp.events.orEmpty().mapNotNullTo(items) { event ->
-                    mapUpcomingOrScheduledEvent(event, slug, leagueName)
                 }
             }
-            items
+
+            val finishedJobs = listOf(todayStr, yesterdayStr, twoDaysAgoStr).flatMap { dateStr ->
+                listOf("all", "eng.1", "esp.1", "ger.1", "ita.1", "fra.1").map { slug ->
+                    async {
+                        runCatching { api.getScoreboard(slug, dateStr) }.getOrNull()
+                            ?.let { Triple(slug, leagueTargets.firstOrNull { it.first == slug }?.second ?: "World Football", it) }
+                    }
+                }
+            }
+
+            upcomingLeagueJobs.awaitAll().filterNotNull().forEach { (slug, fallbackName, resp) ->
+                val leagueName = resp.leagues?.firstOrNull()?.name ?: fallbackName
+                resp.events.orEmpty().forEach { event ->
+                    val stateStr = (event.competitions?.firstOrNull()?.status ?: event.status)?.type?.state?.lowercase()
+                    if (stateStr == "post") {
+                        mapEvent(event, slug, leagueName, isFinished = true)?.let(finishedCollected::add)
+                    } else {
+                        mapEvent(event, slug, leagueName, isFinished = false)?.let(upcomingCollected::add)
+                    }
+                }
+            }
+
+            finishedJobs.awaitAll().filterNotNull().forEach { (slug, fallbackName, resp) ->
+                val leagueName = resp.leagues?.firstOrNull()?.name ?: fallbackName
+                resp.events.orEmpty().forEach { event ->
+                    val stateStr = (event.competitions?.firstOrNull()?.status ?: event.status)?.type?.state?.lowercase()
+                    if (stateStr == "post") {
+                        mapEvent(event, slug, leagueName, isFinished = true)?.let(finishedCollected::add)
+                    }
+                }
+            }
         }
 
-        val dedupedInitial = fetched.distinctBy { it.id }
-        val expanded = if (dedupedInitial.size < 8) {
+        var upcomingDeduped = upcomingCollected.distinctBy { it.id }
+        if (upcomingDeduped.size < 8) {
             val extra = coroutineScope {
                 listOf(todayStr, tomorrowStr, dayAfterStr).map { dateStr ->
-                    async {
-                        runCatching { api.getScoreboard("all", dateStr) }.getOrNull()
-                    }
+                    async { runCatching { api.getScoreboard("all", dateStr) }.getOrNull() }
                 }.awaitAll().filterNotNull().flatMap { resp ->
                     val leagueName = resp.leagues?.firstOrNull()?.name ?: "Global Football"
                     val slug = resp.leagues?.firstOrNull()?.slug ?: "all"
-                    resp.events.orEmpty().mapNotNull { mapUpcomingOrScheduledEvent(it, slug, leagueName, allowAnyState = true) }
+                    resp.events.orEmpty().mapNotNull { mapEvent(it, slug, leagueName, isFinished = false) }
                 }
             }
-            (dedupedInitial + extra).distinctBy { it.id }
-        } else {
-            dedupedInitial
+            upcomingDeduped = (upcomingDeduped + extra).distinctBy { it.id }
         }
 
-        if (expanded.isEmpty()) {
+        val finishedDeduped = finishedCollected
+            .distinctBy { it.id }
+            .sortedByDescending { it.kickoffIso }
+
+        if (upcomingDeduped.isEmpty() && finishedDeduped.isEmpty()) {
             val fallbackResp = api.getScoreboard("all", null)
             val fallbackLeague = fallbackResp.leagues?.firstOrNull()?.name ?: "World Football"
-            fallbackResp.events.orEmpty()
-                .mapNotNull { mapUpcomingOrScheduledEvent(it, "all", fallbackLeague, allowAnyState = true) }
+            val fallbackEvents = fallbackResp.events.orEmpty().mapNotNull { event ->
+                val stateStr = (event.competitions?.firstOrNull()?.status ?: event.status)?.type?.state?.lowercase()
+                mapEvent(event, "all", fallbackLeague, isFinished = stateStr == "post")
+            }
+            FootballFeedData(
+                upcomingFixtures = fallbackEvents.filter { !it.isFinished },
+                finishedMatches = fallbackEvents.filter { it.isFinished }
+            )
         } else {
-            expanded.sortedBy { it.kickoffIso }
+            FootballFeedData(
+                upcomingFixtures = upcomingDeduped.sortedBy { it.kickoffIso },
+                finishedMatches = finishedDeduped
+            )
         }
     }
 
-    private fun mapUpcomingOrScheduledEvent(
+    private fun mapEvent(
         event: EspnEvent,
         leagueCode: String,
         leagueName: String,
-        allowAnyState: Boolean = false
+        isFinished: Boolean
     ): MatchEventItem? {
         val id = event.id ?: return null
         val comp = event.competitions?.firstOrNull() ?: return null
-        val stateStr = (comp.status ?: event.status)?.type?.state?.lowercase()
-        if (!allowAnyState && stateStr == "post") {
-            return null
-        }
-
         val competitors = comp.competitors.orEmpty()
         val homeComp = competitors.firstOrNull { it.homeAway.equals("home", ignoreCase = true) }
             ?: competitors.getOrNull(0)
@@ -118,6 +150,9 @@ class FootballRepository(
         val kickoffIso = comp.date ?: event.date ?: ""
         val kickoffDisplay = formatKickoffTime(kickoffIso)
 
+        val homeScore = if (isFinished) homeComp.score?.toIntOrNull() else null
+        val awayScore = if (isFinished) awayComp.score?.toIntOrNull() else null
+
         return MatchEventItem(
             id = id,
             leagueCode = leagueCode,
@@ -129,7 +164,10 @@ class FootballRepository(
             awayTeam = awayTeam,
             homeOddsDecimal = homeOdds,
             drawOddsDecimal = drawOdds,
-            awayOddsDecimal = awayOdds
+            awayOddsDecimal = awayOdds,
+            homeScore = homeScore,
+            awayScore = awayScore,
+            isFinished = isFinished && homeScore != null && awayScore != null
         )
     }
 

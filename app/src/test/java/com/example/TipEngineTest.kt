@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.TipEngine
 import com.example.data.model.MatchEventItem
+import com.example.data.model.ResultOutcome
 import com.example.data.model.TeamInfo
 import com.example.data.model.TipPackageTier
 import org.junit.Assert.assertEquals
@@ -11,7 +12,10 @@ import org.junit.Test
 
 class TipEngineTest {
 
-    private fun sampleMatches(count: Int = 8): List<MatchEventItem> =
+    private fun sampleMatches(
+        count: Int = 8,
+        isFinished: Boolean = false
+    ): List<MatchEventItem> =
         (1..count).map { idx ->
             MatchEventItem(
                 id = "m_$idx",
@@ -40,7 +44,10 @@ class TipEngineTest {
                 ),
                 homeOddsDecimal = null,
                 drawOddsDecimal = null,
-                awayOddsDecimal = null
+                awayOddsDecimal = null,
+                homeScore = if (isFinished) 2 else null,
+                awayScore = if (isFinished) 1 else null,
+                isFinished = isFinished
             )
         }
 
@@ -60,6 +67,23 @@ class TipEngineTest {
         assertTrue(byTier.getValue(TipPackageTier.ODD4).combinedOdds >= 4.0)
         assertTrue(byTier.getValue(TipPackageTier.ODD10).combinedOdds >= 10.0)
         assertTrue(byTier.getValue(TipPackageTier.MEGA50).combinedOdds >= 50.0)
+    }
+
+    @Test
+    fun buildTierResults_evaluatesAllFiveTiers() {
+        val results = TipEngine.buildTierResults(sampleMatches(8, isFinished = true))
+        assertEquals(5, results.size)
+        assertEquals(
+            listOf(
+                TipPackageTier.FREE,
+                TipPackageTier.ODD2,
+                TipPackageTier.ODD4,
+                TipPackageTier.ODD10,
+                TipPackageTier.MEGA50
+            ),
+            results.map { it.tier }
+        )
+        assertTrue(results.first().legs.all { it.outcome == ResultOutcome.WON })
     }
 
     @Test

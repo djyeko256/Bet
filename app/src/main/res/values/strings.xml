@@ -1,5 +1,9 @@
 <resources>
     <string name="app_name">PitchEdge Tips</string>
+    <string name="nav_packages">Packages</string>
+    <string name="nav_results">Results</string>
+    <string name="results_title">Package Results</string>
+    <string name="results_subtitle">Settled track record for FREE, ODD2+, ODD4+, ODD10+ &amp; ODD50+</string>
     <string name="hero_title">Daily Tip Packages</string>
     <string name="hero_subtitle">Curated selections across FREE, ODD2+, ODD4+, ODD10+ &amp; MEGA50+</string>
     <string name="package_free_title">FREE</string>

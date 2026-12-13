@@ -8,6 +8,7 @@ import com.example.data.FootballRepository
 import com.example.data.TipEngine
 import com.example.data.model.BettingTip
 import com.example.data.model.MatchEventItem
+import com.example.data.model.PackageResultSummary
 import com.example.data.model.TipPackageBundle
 import com.example.data.model.TipPackageTier
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,8 @@ data class PitchEdgeUiState(
     val errorMessage: String? = null,
     val matches: List<MatchEventItem> = emptyList(),
     val packages: List<TipPackageBundle> = emptyList(),
+    val results: List<PackageResultSummary> = emptyList(),
+    val selectedResultTierFilter: TipPackageTier? = null,
     val selectedTier: TipPackageTier = TipPackageTier.FREE,
     val unlockedTierIds: Set<String> = emptySet(),
     val passwordErrorForTier: TipPackageTier? = null,
@@ -30,6 +33,13 @@ data class PitchEdgeUiState(
 ) {
     val activePackage: TipPackageBundle?
         get() = packages.firstOrNull { it.tier == selectedTier }
+
+    val filteredResults: List<PackageResultSummary>
+        get() = if (selectedResultTierFilter == null) {
+            results
+        } else {
+            results.filter { it.tier == selectedResultTierFilter }
+        }
 
     fun isTierUnlocked(tier: TipPackageTier): Boolean =
         !tier.requiresPassword || tier.id in unlockedTierIds
@@ -71,9 +81,10 @@ class PitchEdgeViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
 
-            footballRepository.fetchFixtures()
-                .onSuccess { matchList ->
-                    val bundles = TipEngine.buildPackages(matchList)
+            footballRepository.fetchFeedData()
+                .onSuccess { feed ->
+                    val bundles = TipEngine.buildPackages(feed.upcomingFixtures)
+                    val tierResults = TipEngine.buildTierResults(feed.finishedMatches)
                     _uiState.update { state ->
                         val refreshedTipDetail = state.selectedTipDetail?.let { prev ->
                             bundles.flatMap { it.tips }.firstOrNull { it.id == prev.id } ?: prev
@@ -81,8 +92,9 @@ class PitchEdgeViewModel(application: Application) : AndroidViewModel(applicatio
                         state.copy(
                             isLoading = false,
                             errorMessage = null,
-                            matches = matchList,
+                            matches = feed.upcomingFixtures,
                             packages = bundles,
+                            results = tierResults,
                             selectedTipDetail = refreshedTipDetail
                         )
                     }
@@ -105,6 +117,10 @@ class PitchEdgeViewModel(application: Application) : AndroidViewModel(applicatio
                 passwordErrorForTier = null
             )
         }
+    }
+
+    fun selectResultFilter(tier: TipPackageTier?) {
+        _uiState.update { it.copy(selectedResultTierFilter = tier) }
     }
 
     fun submitPackagePassword(tier: TipPackageTier, passwordInput: String) {
