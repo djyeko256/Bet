@@ -1,0 +1,41 @@
+name: Publish Pre-Compiled Debug APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'apk-distribution/app-debug.apk'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate pre-compiled APK and checksum
+        run: |
+          set -euo pipefail
+          test -f apk-distribution/app-debug.apk
+          test -s apk-distribution/app-debug.apk
+          test -f apk-distribution/app-debug.apk.sha256
+          (cd apk-distribution && sha256sum -c app-debug.apk.sha256)
+          unzip -tq apk-distribution/app-debug.apk
+
+      - name: Publish GitHub Release with app-debug.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="debug-apk-build-${{ github.run_number }}-${{ github.run_attempt }}"
+          gh release create "$TAG" \
+            "apk-distribution/app-debug.apk#app-debug.apk" \
+            --title "Debug APK (${TAG})" \
+            --notes "Pre-compiled Android debug APK built in Google AI Studio. SHA-256: $(cat apk-distribution/app-debug.apk.sha256)" \
+            --latest

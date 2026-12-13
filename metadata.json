@@ -1,0 +1,6 @@
+{
+  "name": "PitchEdge Tips",
+  "description": "Football betting tips app featuring FREE, ODD2+, ODD4+, ODD10+, and MEGA50+ packages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

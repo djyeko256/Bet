@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">PitchEdge Tips</string>
+    <string name="hero_title">Daily Tip Packages</string>
+    <string name="hero_subtitle">Curated selections across FREE, ODD2+, ODD4+, ODD10+ &amp; MEGA50+</string>
+    <string name="package_free_title">FREE</string>
+    <string name="package_free_subtitle">Daily Safe Pick</string>
+    <string name="package_odd2_title">ODD2+</string>
+    <string name="package_odd2_subtitle">Smart Double</string>
+    <string name="package_odd4_title">ODD4+</string>
+    <string name="package_odd4_subtitle">Value Treble</string>
+    <string name="package_odd10_title">ODD10+</string>
+    <string name="package_odd10_subtitle">Pro Accumulator</string>
+    <string name="package_mega50_title">MEGA50+</string>
+    <string name="package_mega50_subtitle">High-Yield Mega</string>
+    <string name="refresh_tips">Refresh tips</string>
+    <string name="customer_care_title">Customer Care</string>
+    <string name="customer_care_subtitle">Need help with packages or tips? Reach us on WhatsApp.</string>
+    <string name="customer_care_whatsapp_number">0749396000</string>
+    <string name="customer_care_chat_cta">Chat on WhatsApp</string>
+    <string name="customer_care_copy_cta">Copy Number</string>
+    <string name="customer_care_call_cta">Call</string>
+    <string name="locked_package_title">VIP Package Locked</string>
+    <string name="locked_package_subtitle">Enter your package password to view today\'s picks.</string>
+    <string name="password_field_label">Package Password</string>
+    <string name="unlock_package_cta">Unlock Package</string>
+    <string name="invalid_password_error">Invalid password. Please contact Admin on WhatsApp (0749396000) to get your valid access password.</string>
+    <string name="contact_admin_whatsapp">Contact Admin on WhatsApp (0749396000)</string>
+    <string name="disclaimer_text">Informational football match tips &amp; probability analytics. Please enjoy responsibly.</string>
+    <string name="offline_notice">Unable to reach match fixtures feed. Check your connection and tap Retry.</string>
+    <string name="retry">Retry</string>
+</resources>

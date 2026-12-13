@@ -1,0 +1,82 @@
+package com.example
+
+import com.example.data.TipEngine
+import com.example.data.model.MatchEventItem
+import com.example.data.model.TeamInfo
+import com.example.data.model.TipPackageTier
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TipEngineTest {
+
+    private fun sampleMatches(count: Int = 8): List<MatchEventItem> =
+        (1..count).map { idx ->
+            MatchEventItem(
+                id = "m_$idx",
+                leagueCode = "eng.1",
+                leagueName = "Premier League",
+                kickoffIso = "2026-12-13T18:00:00Z",
+                kickoffDisplay = "Dec 13 • 18:00",
+                venue = "Stadium $idx",
+                homeTeam = TeamInfo(
+                    id = "h_$idx",
+                    name = "Home FC $idx",
+                    shortName = "Home $idx",
+                    abbreviation = "H$idx",
+                    logoUrl = null,
+                    recordSummary = "10-2-2",
+                    colorHex = null
+                ),
+                awayTeam = TeamInfo(
+                    id = "a_$idx",
+                    name = "Away United $idx",
+                    shortName = "Away $idx",
+                    abbreviation = "A$idx",
+                    logoUrl = null,
+                    recordSummary = "5-4-5",
+                    colorHex = null
+                ),
+                homeOddsDecimal = null,
+                drawOddsDecimal = null,
+                awayOddsDecimal = null
+            )
+        }
+
+    @Test
+    fun buildPackages_createsAllFiveTiersMeetingTargetOdds() {
+        val bundles = TipEngine.buildPackages(sampleMatches(8))
+        assertEquals(5, bundles.size)
+
+        val byTier = bundles.associateBy { it.tier }
+        assertTrue(byTier.containsKey(TipPackageTier.FREE))
+        assertTrue(byTier.containsKey(TipPackageTier.ODD2))
+        assertTrue(byTier.containsKey(TipPackageTier.ODD4))
+        assertTrue(byTier.containsKey(TipPackageTier.ODD10))
+        assertTrue(byTier.containsKey(TipPackageTier.MEGA50))
+
+        assertTrue(byTier.getValue(TipPackageTier.ODD2).combinedOdds >= 2.0)
+        assertTrue(byTier.getValue(TipPackageTier.ODD4).combinedOdds >= 4.0)
+        assertTrue(byTier.getValue(TipPackageTier.ODD10).combinedOdds >= 10.0)
+        assertTrue(byTier.getValue(TipPackageTier.MEGA50).combinedOdds >= 50.0)
+    }
+
+    @Test
+    fun packagePasswords_validateExpectedPasswordsAndRejectInvalid() {
+        assertFalse(TipPackageTier.FREE.requiresPassword)
+        assertTrue(TipPackageTier.FREE.verifyPassword(""))
+
+        assertTrue(TipPackageTier.ODD2.verifyPassword("yeko2026"))
+        assertFalse(TipPackageTier.ODD2.verifyPassword("wrong"))
+
+        assertTrue(TipPackageTier.ODD4.verifyPassword("yeko2027"))
+        assertFalse(TipPackageTier.ODD4.verifyPassword("yeko2026"))
+
+        assertTrue(TipPackageTier.ODD10.verifyPassword("yeko2028"))
+        assertFalse(TipPackageTier.ODD10.verifyPassword("yeko2027"))
+
+        assertTrue(TipPackageTier.MEGA50.verifyPassword("yeko2029"))
+        assertFalse(TipPackageTier.MEGA50.verifyPassword("1234"))
+    }
+}
