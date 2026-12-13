@@ -17,24 +17,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.PitchEdgeViewModel
 import com.example.ui.components.TipDetailBottomSheet
 import com.example.ui.screens.TipsPackagesScreen
 import com.example.ui.theme.PitchEdgeTheme
 
 class MainActivity : ComponentActivity() {
+
+    private lateinit var viewModel: PitchEdgeViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        viewModel = ViewModelProvider(this)[PitchEdgeViewModel::class.java]
         setContent {
-            val viewModel: PitchEdgeViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
             PitchEdgeTheme(darkTheme = uiState.isDarkTheme) {
                 PitchEdgeApp(viewModel = viewModel)
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && ::viewModel.isInitialized) {
+            viewModel.lockAllVipPackages()
         }
     }
 }

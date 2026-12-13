@@ -52,10 +52,7 @@ class PitchEdgeViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             prefsRepository.preferencesFlow.collectLatest { prefs ->
                 _uiState.update { state ->
-                    state.copy(
-                        isDarkTheme = prefs.isDarkTheme,
-                        unlockedTierIds = prefs.unlockedTierIds
-                    )
+                    state.copy(isDarkTheme = prefs.isDarkTheme)
                 }
             }
         }
@@ -118,13 +115,21 @@ class PitchEdgeViewModel(application: Application) : AndroidViewModel(applicatio
                     unlockedTierIds = it.unlockedTierIds + tier.id
                 )
             }
-            viewModelScope.launch {
-                prefsRepository.unlockTier(tier.id)
-            }
         } else {
             _uiState.update {
                 it.copy(passwordErrorForTier = tier)
             }
+        }
+    }
+
+    fun lockAllVipPackages() {
+        _uiState.update { state ->
+            val currentTipStillUnlocked = state.selectedTipDetail?.let { !it.tier.requiresPassword } ?: false
+            state.copy(
+                unlockedTierIds = emptySet(),
+                passwordErrorForTier = null,
+                selectedTipDetail = if (currentTipStillUnlocked) state.selectedTipDetail else null
+            )
         }
     }
 
