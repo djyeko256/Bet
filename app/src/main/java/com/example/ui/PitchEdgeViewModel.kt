@@ -11,15 +11,23 @@ import com.example.data.model.MatchEventItem
 import com.example.data.model.PackageResultSummary
 import com.example.data.model.TipPackageBundle
 import com.example.data.model.TipPackageTier
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 data class PitchEdgeUiState(
     val isLoading: Boolean = true,
+    val isLiveSyncing: Boolean = false,
+    val lastUpdatedDisplay: String? = null,
     val errorMessage: String? = null,
     val matches: List<MatchEventItem> = emptyList(),
     val packages: List<TipPackageBundle> = emptyList(),
@@ -33,6 +41,9 @@ data class PitchEdgeUiState(
 ) {
     val activePackage: TipPackageBundle?
         get() = packages.firstOrNull { it.tier == selectedTier }
+
+    val liveMatchesCount: Int
+        get() = matches.count { it.isLive }
 
     val filteredResults: List<PackageResultSummary>
         get() = if (selectedResultTierFilter == null) {
@@ -53,9 +64,12 @@ class PitchEdgeViewModel(application: Application) : AndroidViewModel(applicatio
     private val _uiState = MutableStateFlow(PitchEdgeUiState())
     val uiState: StateFlow<PitchEdgeUiState> = _uiState.asStateFlow()
 
+    private var livePollingJob: Job? = null
+    private var lastFetchEpochMs: Long = 0L
+
     init {
         observePreferences()
-        loadTips(isInitial = true)
+        loadTips(isInitial = true, isSilent = false)
     }
 
     private fun observePreferences() {
@@ -68,29 +82,52 @@ class PitchEdgeViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun refreshTips() {
-        loadTips(isInitial = false)
+    fun setForegroundActive(active: Boolean) {
+        if (active) {
+            if (livePollingJob?.isActive == true) return
+            livePollingJob = viewModelScope.launch {
+                if (lastFetchEpochMs > 0L && System.currentTimeMillis() - lastFetchEpochMs >= 20_000L) {
+                    loadTips(isInitial = false, isSilent = true)
+                }
+                while (isActive) {
+                    delay(20_000L)
+                    loadTips(isInitial = false, isSilent = true)
+                }
+            }
+        } else {
+            livePollingJob?.cancel()
+            livePollingJob = null
+        }
     }
 
-    private fun loadTips(isInitial: Boolean) {
+    fun refreshTips() {
+        loadTips(isInitial = false, isSilent = false)
+    }
+
+    private fun loadTips(isInitial: Boolean, isSilent: Boolean) {
         viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(
-                    isLoading = isInitial && state.packages.isEmpty(),
-                    errorMessage = null
+                    isLoading = !isSilent && isInitial && state.packages.isEmpty(),
+                    isLiveSyncing = isSilent || !isInitial,
+                    errorMessage = if (isSilent) state.errorMessage else null
                 )
             }
 
             footballRepository.fetchFeedData()
                 .onSuccess { feed ->
+                    lastFetchEpochMs = System.currentTimeMillis()
                     val bundles = TipEngine.buildPackages(feed.upcomingFixtures)
                     val tierResults = TipEngine.buildTierResults(feed.finishedMatches)
+                    val updatedStamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
                     _uiState.update { state ->
                         val refreshedTipDetail = state.selectedTipDetail?.let { prev ->
                             bundles.flatMap { it.tips }.firstOrNull { it.id == prev.id } ?: prev
                         }
                         state.copy(
                             isLoading = false,
+                            isLiveSyncing = false,
+                            lastUpdatedDisplay = updatedStamp,
                             errorMessage = null,
                             matches = feed.upcomingFixtures,
                             packages = bundles,
@@ -103,7 +140,12 @@ class PitchEdgeViewModel(application: Application) : AndroidViewModel(applicatio
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
-                            errorMessage = throwable.localizedMessage ?: "Failed to load football tips"
+                            isLiveSyncing = false,
+                            errorMessage = if (isSilent && state.packages.isNotEmpty()) {
+                                state.errorMessage
+                            } else {
+                                throwable.localizedMessage ?: "Failed to load football tips"
+                            }
                         )
                     }
                 }

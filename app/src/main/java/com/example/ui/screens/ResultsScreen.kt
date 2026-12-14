@@ -46,6 +46,7 @@ import com.example.data.model.PackageResultSummary
 import com.example.data.model.ResultOutcome
 import com.example.data.model.TipPackageTier
 import com.example.ui.PitchEdgeUiState
+import com.example.ui.components.CountryCodePill
 import com.example.ui.components.TeamCrestLogo
 import com.example.ui.components.tierAccentColor
 import com.example.ui.theme.LiveCrimson
@@ -342,14 +343,23 @@ private fun ResultLegRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "${leg.match.leagueName} • ${leg.match.kickoffDisplay}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
-            )
+            ) {
+                CountryCodePill(
+                    countryCode = leg.match.originCountryCode,
+                    accent = accent
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "${leg.match.originCountry} • ${leg.match.leagueName} • ${leg.match.kickoffDisplay}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(Modifier.width(8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -388,6 +398,21 @@ private fun ResultLegRow(
             Spacer(Modifier.width(6.dp))
             TeamCrestLogo(team = leg.match.awayTeam, size = 20.dp)
         }
+
+        val homeLeagueLabel = "${leg.match.homeTeam.originCountryCode ?: leg.match.originCountryCode} ${leg.match.homeTeam.domesticLeagueName ?: leg.match.leagueName}"
+        val awayLeagueLabel = "${leg.match.awayTeam.originCountryCode ?: leg.match.originCountryCode} ${leg.match.awayTeam.domesticLeagueName ?: leg.match.leagueName}"
+        val originLine = if (homeLeagueLabel == awayLeagueLabel) {
+            "Teams from: $homeLeagueLabel"
+        } else {
+            "${leg.match.homeTeam.shortName} ($homeLeagueLabel) • ${leg.match.awayTeam.shortName} ($awayLeagueLabel)"
+        }
+        Text(
+            text = originLine,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),

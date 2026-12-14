@@ -34,7 +34,9 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -83,9 +85,12 @@ import com.example.R
 import com.example.data.model.BettingTip
 import com.example.data.model.TipPackageBundle
 import com.example.data.model.TipPackageTier
+import androidx.compose.foundation.shape.CircleShape
 import com.example.ui.PitchEdgeUiState
 import com.example.ui.components.TipPickCard
 import com.example.ui.components.tierAccentColor
+import com.example.ui.theme.ChampionshipGold
+import com.example.ui.theme.LiveCrimson
 import com.example.ui.theme.TurfEmerald
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -123,7 +128,7 @@ fun TipsPackagesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .height(176.dp)
+                    .height(188.dp)
                     .clip(MaterialTheme.shapes.large)
             ) {
                 Image(
@@ -139,7 +144,7 @@ fun TipsPackagesScreen(
                             Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Black.copy(alpha = 0.25f),
-                                    Color(0xFF0A0F14).copy(alpha = 0.90f)
+                                    Color(0xFF0A0F14).copy(alpha = 0.92f)
                                 )
                             )
                         )
@@ -161,14 +166,32 @@ fun TipsPackagesScreen(
                             shape = RoundedCornerShape(999.dp)
                         ) {
                             Text(
-                                text = "5 VIP & FREE TIERS",
+                                text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                            IconButton(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        val aboutIdx = (listState.layoutInfo.totalItemsCount - 2).coerceAtLeast(0)
+                                        listState.animateScrollToItem(aboutIdx)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("hero_about_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Info,
+                                    contentDescription = stringResource(R.string.about_title),
+                                    tint = Color.White
+                                )
+                            }
                             IconButton(
                                 onClick = {
                                     coroutineScope.launch {
@@ -215,6 +238,13 @@ fun TipsPackagesScreen(
 
                     Column {
                         Text(
+                            text = stringResource(R.string.about_motto),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ChampionshipGold,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
                             text = stringResource(R.string.hero_title),
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color.White
@@ -248,11 +278,12 @@ fun TipsPackagesScreen(
                         val isSelected = tier == selectedTier
                         val isUnlocked = uiState.isTierUnlocked(tier)
                         val bundle = uiState.packages.firstOrNull { it.tier == tier }
+                        val liveCount = bundle?.tips?.count { it.match.isLive } ?: 0
                         val accent = tierAccentColor(tier)
 
                         Surface(
                             modifier = Modifier
-                                .width(142.dp)
+                                .width(148.dp)
                                 .clip(MaterialTheme.shapes.medium)
                                 .clickable { onSelectTier(tier) }
                                 .testTag("package_tab_${tier.badge.lowercase()}"),
@@ -277,13 +308,32 @@ fun TipsPackagesScreen(
                                         style = MaterialTheme.typography.labelLarge,
                                         color = if (isSelected) accent else MaterialTheme.colorScheme.onSurface
                                     )
-                                    if (tier.requiresPassword) {
-                                        Icon(
-                                            imageVector = if (isUnlocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
-                                            contentDescription = if (isUnlocked) "Unlocked" else "Locked",
-                                            tint = if (isUnlocked) TurfEmerald else accent,
-                                            modifier = Modifier.size(15.dp)
-                                        )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (liveCount > 0) {
+                                            Surface(
+                                                color = LiveCrimson.copy(alpha = 0.20f),
+                                                shape = RoundedCornerShape(999.dp)
+                                            ) {
+                                                Text(
+                                                    text = "${liveCount} LIVE",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = LiveCrimson,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        if (tier.requiresPassword) {
+                                            Icon(
+                                                imageVector = if (isUnlocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                                                contentDescription = if (isUnlocked) "Unlocked" else "Locked",
+                                                tint = if (isUnlocked) TurfEmerald else accent,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
                                     }
                                 }
                                 Text(
@@ -324,7 +374,7 @@ fun TipsPackagesScreen(
                         openWhatsAppSupport(
                             context = context,
                             localNumber = whatsappDisplayNumber,
-                            customText = "Hello Admin, I need the access password for ${selectedTier.badge} package in PitchEdge Tips."
+                            customText = "Hello Admin, I need the access password for ${selectedTier.badge} package in SURE TIPS D."
                         )
                     },
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -381,6 +431,8 @@ fun TipsPackagesScreen(
             item {
                 PackageSpotlightCard(
                     bundle = activePackage,
+                    lastUpdatedDisplay = uiState.lastUpdatedDisplay,
+                    isLiveSyncing = uiState.isLiveSyncing,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
@@ -432,11 +484,18 @@ fun TipsPackagesScreen(
                     openWhatsAppSupport(
                         context = context,
                         localNumber = whatsappDisplayNumber,
-                        customText = "Hello Customer Care, I need assistance with PitchEdge Tips."
+                        customText = "Hello Customer Care, I need assistance with SURE TIPS D."
                     )
                 },
                 onCopyNumber = { copySupportNumber(context, whatsappDisplayNumber) },
                 onDialNumber = { dialSupportNumber(context, whatsappDisplayNumber) },
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+
+        // 5. About SURE TIPS D Card
+        item(key = "about_sure_tips_d") {
+            AboutSureTipsCard(
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
@@ -454,7 +513,7 @@ fun TipsPackagesScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "PitchEdge Tips v${BuildConfig.VERSION_NAME}",
+                    text = "${stringResource(R.string.app_name)} v${BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                     modifier = Modifier.testTag("app_version_text")
@@ -853,11 +912,113 @@ private fun dialSupportNumber(context: Context, number: String) {
 }
 
 @Composable
+private fun AboutSureTipsCard(
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("about_sure_tips_d_card"),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, ChampionshipGold.copy(alpha = 0.45f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        color = ChampionshipGold.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.EmojiEvents,
+                            contentDescription = null,
+                            tint = ChampionshipGold,
+                            modifier = Modifier
+                                .padding(10.dp)
+                                .size(26.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = stringResource(R.string.about_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME} • Official Match Analytics",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                color = ChampionshipGold.copy(alpha = 0.14f),
+                shape = MaterialTheme.shapes.small,
+                border = BorderStroke(1.dp, ChampionshipGold.copy(alpha = 0.40f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.about_motto),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ChampionshipGold,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("about_motto_text")
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.about_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("5 Tiers", "Live Scores", "Team Review").forEach { tag ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(
+                            text = tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PackageSpotlightCard(
     bundle: TipPackageBundle,
+    lastUpdatedDisplay: String?,
+    isLiveSyncing: Boolean,
     modifier: Modifier = Modifier
 ) {
     val accent = tierAccentColor(bundle.tier)
+    val liveCount = bundle.tips.count { it.match.isLive }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -901,9 +1062,13 @@ private fun PackageSpotlightCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "${bundle.tips.size} curated match picks",
+                        text = if (liveCount > 0) {
+                            "${bundle.tips.size} picks • $liveCount playing live now"
+                        } else {
+                            "${bundle.tips.size} curated match picks"
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (liveCount > 0) LiveCrimson else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -929,6 +1094,51 @@ private fun PackageSpotlightCard(
                                 .padding(14.dp)
                                 .size(28.dp)
                         )
+                    }
+                }
+            }
+
+            if (liveCount > 0 || lastUpdatedDisplay != null) {
+                Surface(
+                    color = if (liveCount > 0) LiveCrimson.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(if (liveCount > 0) LiveCrimson else TurfEmerald)
+                            )
+                            Text(
+                                text = when {
+                                    isLiveSyncing -> "Updating live scores..."
+                                    liveCount > 0 -> "$liveCount Live Match${if (liveCount > 1) "es" else ""} • Auto Live Scores"
+                                    else -> "Auto Live Score Sync Active"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (liveCount > 0) LiveCrimson else TurfEmerald,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        lastUpdatedDisplay?.let { stamp ->
+                            Text(
+                                text = stamp,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

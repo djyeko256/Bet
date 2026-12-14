@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "PitchEdge Tips"
+rootProject.name = "SURE TIPS D"
 
 include(":app")

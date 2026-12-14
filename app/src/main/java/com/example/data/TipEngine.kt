@@ -54,6 +54,24 @@ object TipEngine {
         }
     }
 
+    enum class LivePickStatus {
+        PENDING,
+        LEADING,
+        IN_PLAY
+    }
+
+    fun evaluateLivePickStatus(
+        marketType: BetMarketType,
+        homeScore: Int,
+        awayScore: Int
+    ): LivePickStatus {
+        return if (evaluateFinishedOutcome(marketType, homeScore, awayScore) == ResultOutcome.WON) {
+            LivePickStatus.LEADING
+        } else {
+            LivePickStatus.IN_PLAY
+        }
+    }
+
     fun evaluateFinishedOutcome(
         marketType: BetMarketType,
         homeScore: Int,

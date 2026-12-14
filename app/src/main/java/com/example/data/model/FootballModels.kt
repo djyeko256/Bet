@@ -7,16 +7,33 @@ data class TeamInfo(
     val abbreviation: String,
     val logoUrl: String?,
     val recordSummary: String?,
-    val colorHex: String?
+    val colorHex: String?,
+    val domesticLeagueName: String? = null,
+    val domesticLeagueCode: String? = null,
+    val originCountry: String? = null,
+    val originCountryCode: String? = null,
+    val standingSummary: String? = null,
+    val recentForm: String? = null
+)
+
+data class GoalEventItem(
+    val minute: String,
+    val scorerName: String,
+    val teamId: String,
+    val isPenalty: Boolean = false,
+    val isOwnGoal: Boolean = false
 )
 
 data class MatchEventItem(
     val id: String,
     val leagueCode: String,
     val leagueName: String,
+    val originCountry: String,
+    val originCountryCode: String,
     val kickoffIso: String,
     val kickoffDisplay: String,
     val venue: String?,
+    val venueCity: String? = null,
     val homeTeam: TeamInfo,
     val awayTeam: TeamInfo,
     val homeOddsDecimal: Double?,
@@ -24,6 +41,9 @@ data class MatchEventItem(
     val awayOddsDecimal: Double?,
     val homeScore: Int? = null,
     val awayScore: Int? = null,
+    val isLive: Boolean = false,
+    val matchClock: String? = null,
+    val goalScorers: List<GoalEventItem> = emptyList(),
     val isFinished: Boolean = false
 )
 

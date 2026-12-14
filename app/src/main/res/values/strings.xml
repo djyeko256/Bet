@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">PitchEdge Tips</string>
+    <string name="app_name">SURE TIPS D</string>
     <string name="nav_packages">Packages</string>
     <string name="nav_results">Results</string>
     <string name="results_title">Package Results</string>
@@ -29,6 +29,9 @@
     <string name="unlock_package_cta">Unlock Package</string>
     <string name="invalid_password_error">Invalid password. Please contact Admin on WhatsApp (0749396000) to get your valid access password.</string>
     <string name="contact_admin_whatsapp">Contact Admin on WhatsApp (0749396000)</string>
+    <string name="about_title">ABOUT SURE TIPS D</string>
+    <string name="about_motto">OKUWANGULA LYAFUKA ETEKA</string>
+    <string name="about_description">SURE TIPS D delivers daily curated football selections across FREE, ODD2+, ODD4+, ODD10+, and ODD50+ packages with live scores, team league &amp; country reviews, and settled results.</string>
     <string name="disclaimer_text">Informational football match tips &amp; probability analytics. Please enjoy responsibly.</string>
     <string name="offline_notice">Unable to reach match fixtures feed. Check your connection and tap Retry.</string>
     <string name="retry">Retry</string>

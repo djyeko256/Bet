@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.data.LeagueOriginResolver
 import com.example.data.TipEngine
 import com.example.data.model.MatchEventItem
 import com.example.data.model.ResultOutcome
@@ -21,9 +22,12 @@ class TipEngineTest {
                 id = "m_$idx",
                 leagueCode = "eng.1",
                 leagueName = "Premier League",
+                originCountry = "England",
+                originCountryCode = "ENG",
                 kickoffIso = "2026-12-13T18:00:00Z",
                 kickoffDisplay = "Dec 13 • 18:00",
                 venue = "Stadium $idx",
+                venueCity = "London",
                 homeTeam = TeamInfo(
                     id = "h_$idx",
                     name = "Home FC $idx",
@@ -87,6 +91,33 @@ class TipEngineTest {
     }
 
     @Test
+    fun leagueOriginResolver_mapsCountryAndOriginalLeague() {
+        val eng = LeagueOriginResolver.resolve("eng.1", null, null)
+        assertEquals("England", eng.country)
+        assertEquals("ENG", eng.countryCode)
+        assertEquals("Premier League", eng.leagueName)
+
+        val esp = LeagueOriginResolver.resolve("esp.1", "Spanish LaLiga", "Spain")
+        assertEquals("Spain", esp.country)
+        assertEquals("ESP", esp.countryCode)
+        assertEquals("Spanish LaLiga", esp.leagueName)
+
+        val fromAllAltNote = LeagueOriginResolver.resolve(
+            leagueCode = "all",
+            rawLeagueName = "Global Football",
+            venueCountry = "England",
+            altGameNote = "English Premier League",
+            seasonSlug = "2026-27-english-premier-league"
+        )
+        assertEquals("England", fromAllAltNote.country)
+        assertEquals("ENG", fromAllAltNote.countryCode)
+        assertEquals("English Premier League", fromAllAltNote.leagueName)
+
+        assertTrue(LeagueOriginResolver.isContinentalOrGeneric("uefa.champions"))
+        assertFalse(LeagueOriginResolver.isContinentalOrGeneric("esp.1"))
+    }
+
+    @Test
     fun packagePasswords_validateExpectedPasswordsAndRejectInvalid() {
         assertFalse(TipPackageTier.FREE.requiresPassword)
         assertTrue(TipPackageTier.FREE.verifyPassword(""))
@@ -102,5 +133,30 @@ class TipEngineTest {
 
         assertTrue(TipPackageTier.MEGA50.verifyPassword("yeko2029"))
         assertFalse(TipPackageTier.MEGA50.verifyPassword("1234"))
+    }
+
+    @Test
+    fun liveMatches_stayInAllPackagesWithLiveScoreAndStatus() {
+        val liveFixtures = sampleMatches(8).map { match ->
+            match.copy(
+                homeScore = 2,
+                awayScore = 1,
+                isLive = true,
+                matchClock = "64'",
+                isFinished = false
+            )
+        }
+        val bundles = TipEngine.buildPackages(liveFixtures)
+        assertEquals(5, bundles.size)
+        assertTrue(bundles.all { bundle -> bundle.tips.all { it.match.isLive && it.match.homeScore == 2 && it.match.awayScore == 1 } })
+
+        assertEquals(
+            TipEngine.LivePickStatus.LEADING,
+            TipEngine.evaluateLivePickStatus(com.example.data.model.BetMarketType.OVER_1_5, 2, 1)
+        )
+        assertEquals(
+            TipEngine.LivePickStatus.IN_PLAY,
+            TipEngine.evaluateLivePickStatus(com.example.data.model.BetMarketType.AWAY_WIN, 2, 1)
+        )
     }
 }

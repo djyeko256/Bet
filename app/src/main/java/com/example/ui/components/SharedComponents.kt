@@ -21,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,15 +43,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
+import com.example.data.TipEngine
 import com.example.data.model.BettingTip
+import com.example.data.model.MatchEventItem
 import com.example.data.model.TeamInfo
 import com.example.data.model.TipPackageTier
 import com.example.ui.theme.ChampionshipGold
+import com.example.ui.theme.LiveCrimson
 import com.example.ui.theme.SkyOddsBlue
+import com.example.ui.theme.TurfEmerald
 import com.example.ui.theme.VioletMega
 import java.util.Locale
 
@@ -60,6 +67,60 @@ fun tierAccentColor(tier: TipPackageTier): Color = when (tier) {
     TipPackageTier.ODD4 -> ChampionshipGold
     TipPackageTier.ODD10 -> Color(0xFFFF8A3D)
     TipPackageTier.MEGA50 -> VioletMega
+}
+
+@Composable
+fun CountryCodePill(
+    countryCode: String,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        color = accent.copy(alpha = 0.14f),
+        shape = RoundedCornerShape(6.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+    ) {
+        Text(
+            text = countryCode.uppercase(Locale.US),
+            style = MaterialTheme.typography.labelSmall,
+            color = accent,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+fun LiveBadgePill(
+    clockText: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        color = LiveCrimson.copy(alpha = 0.18f),
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.dp, LiveCrimson.copy(alpha = 0.65f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(LiveCrimson)
+            )
+            Text(
+                text = "LIVE • $clockText",
+                style = MaterialTheme.typography.labelSmall,
+                color = LiveCrimson,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
 }
 
 @Composable
@@ -112,12 +173,89 @@ private fun TeamMonogramCircle(
 }
 
 @Composable
+private fun TipCardTeamRow(
+    team: TeamInfo,
+    fallbackCountry: String,
+    fallbackCountryCode: String,
+    fallbackLeague: String,
+    score: Int?,
+    isLive: Boolean,
+    accent: Color
+) {
+    val teamCountry = team.originCountry ?: fallbackCountry
+    val teamCode = team.originCountryCode ?: fallbackCountryCode
+    val teamLeague = team.domesticLeagueName ?: fallbackLeague
+    val leagueSubtitle = if (isLive && !team.recordSummary.isNullOrBlank()) {
+        "$teamCode • $teamCountry — $teamLeague (${team.recordSummary})"
+    } else {
+        "$teamCode • $teamCountry — $teamLeague"
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TeamCrestLogo(team = team, size = 26.dp)
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = team.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = leagueSubtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (score != null && isLive) {
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                color = LiveCrimson.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, LiveCrimson.copy(alpha = 0.50f))
+            ) {
+                Text(
+                    text = score.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LiveCrimson,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                )
+            }
+        } else {
+            team.recordSummary?.let { rec ->
+                Spacer(Modifier.width(6.dp))
+                Surface(
+                    color = accent.copy(alpha = 0.10f),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = rec,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun TipPickCard(
     tip: BettingTip,
     onCardClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accent = tierAccentColor(tip.tier)
+    val isLive = tip.match.isLive
+    val borderColor = if (isLive) LiveCrimson.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
 
     Surface(
         modifier = modifier
@@ -129,7 +267,7 @@ fun TipPickCard(
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant
+            color = borderColor
         )
     ) {
         Column(
@@ -145,15 +283,13 @@ fun TipPickCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.SportsSoccer,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(15.dp)
+                    CountryCodePill(
+                        countryCode = tip.match.originCountryCode,
+                        accent = if (isLive) LiveCrimson else accent
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = tip.match.leagueName,
+                        text = "${tip.match.originCountry} • ${tip.match.leagueName}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -161,50 +297,51 @@ fun TipPickCard(
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Filled.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(13.dp)
+                if (isLive) {
+                    LiveBadgePill(
+                        clockText = tip.match.matchClock ?: "IN PLAY",
+                        modifier = Modifier.testTag("live_badge_${tip.id}")
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = tip.match.kickoffDisplay,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = tip.match.kickoffDisplay,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TeamCrestLogo(team = tip.match.homeTeam, size = 24.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = tip.match.homeTeam.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TeamCrestLogo(team = tip.match.awayTeam, size = 24.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = tip.match.awayTeam.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                TipCardTeamRow(
+                    team = tip.match.homeTeam,
+                    fallbackCountry = tip.match.originCountry,
+                    fallbackCountryCode = tip.match.originCountryCode,
+                    fallbackLeague = tip.match.leagueName,
+                    score = tip.match.homeScore,
+                    isLive = isLive,
+                    accent = accent
+                )
+                TipCardTeamRow(
+                    team = tip.match.awayTeam,
+                    fallbackCountry = tip.match.originCountry,
+                    fallbackCountryCode = tip.match.originCountryCode,
+                    fallbackLeague = tip.match.leagueName,
+                    score = tip.match.awayScore,
+                    isLive = isLive,
+                    accent = accent
+                )
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -224,12 +361,31 @@ fun TipPickCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Confidence ${tip.confidencePercent}%",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (isLive && tip.match.homeScore != null && tip.match.awayScore != null) {
+                        val liveStatus = TipEngine.evaluateLivePickStatus(
+                            marketType = tip.marketType,
+                            homeScore = tip.match.homeScore,
+                            awayScore = tip.match.awayScore
+                        )
+                        val isLeading = liveStatus == TipEngine.LivePickStatus.LEADING
+                        Text(
+                            text = "LIVE ${tip.match.homeScore}-${tip.match.awayScore} • ${if (isLeading) "Pick Leading" else "In Play"} • Tap for Review",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isLeading) TurfEmerald else LiveCrimson,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Text(
+                            text = "Confidence ${tip.confidencePercent}% • Tap for Team Review",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
+
+                Spacer(Modifier.width(8.dp))
 
                 Surface(
                     color = accent.copy(alpha = 0.16f),
@@ -275,16 +431,28 @@ fun TipDetailBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    color = accent.copy(alpha = 0.18f),
-                    shape = RoundedCornerShape(10.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "${tip.tier.badge} PICK",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = accent,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    Surface(
+                        color = accent.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = "${tip.tier.badge} PICK",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = accent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                    CountryCodePill(
+                        countryCode = tip.match.originCountryCode,
+                        accent = TurfEmerald
                     )
+                    if (tip.match.isLive) {
+                        LiveBadgePill(clockText = tip.match.matchClock ?: "IN PLAY")
+                    }
                 }
                 IconButton(
                     onClick = onDismiss,
@@ -304,12 +472,118 @@ fun TipDetailBottomSheet(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${tip.match.leagueName} • ${tip.match.kickoffDisplay}",
+                    text = "${tip.match.originCountry} • ${tip.match.leagueName} • ${tip.match.kickoffDisplay}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
+            if (tip.match.isLive && tip.match.homeScore != null && tip.match.awayScore != null) {
+                val liveStatus = TipEngine.evaluateLivePickStatus(
+                    marketType = tip.marketType,
+                    homeScore = tip.match.homeScore,
+                    awayScore = tip.match.awayScore
+                )
+                val isLeading = liveStatus == TipEngine.LivePickStatus.LEADING
+                val statusColor = if (isLeading) TurfEmerald else LiveCrimson
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("live_scoreboard_sheet_card"),
+                    color = LiveCrimson.copy(alpha = 0.10f),
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, LiveCrimson.copy(alpha = 0.45f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LiveBadgePill(clockText = tip.match.matchClock ?: "IN PLAY")
+                            Surface(
+                                color = statusColor.copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text(
+                                    text = if (isLeading) "PICK LEADING" else "IN PLAY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = statusColor,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TeamCrestLogo(team = tip.match.homeTeam, size = 28.dp)
+                                Text(
+                                    text = tip.match.homeTeam.shortName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = "${tip.match.homeScore} - ${tip.match.awayScore}",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                Text(
+                                    text = tip.match.awayTeam.shortName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                TeamCrestLogo(team = tip.match.awayTeam, size = 28.dp)
+                            }
+                        }
+
+                        if (tip.match.goalScorers.isNotEmpty()) {
+                            HorizontalDivider(color = LiveCrimson.copy(alpha = 0.25f))
+                            val scorersText = tip.match.goalScorers.joinToString("  •  ") { g ->
+                                val tag = when {
+                                    g.isOwnGoal -> " (OG)"
+                                    g.isPenalty -> " (P)"
+                                    else -> ""
+                                }
+                                "${g.minute} ${g.scorerName}$tag".trim()
+                            }
+                            Text(
+                                text = "Goals: $scorersText",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Tip Pick & Odds Card
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.medium,
@@ -384,6 +658,229 @@ fun TipDetailBottomSheet(
                     )
                 }
             }
+
+            // Team Review: Origin, Country & League Section
+            Text(
+                text = "Team Review • Origin, Country & League",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("team_review_origin_card"),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Public,
+                            contentDescription = null,
+                            tint = TurfEmerald,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Match Competition & Country",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${tip.match.originCountry} (${tip.match.originCountryCode}) • ${tip.match.leagueName}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    val locationLine = listOfNotNull(
+                        tip.match.venue?.takeIf { it.isNotBlank() },
+                        tip.match.venueCity?.takeIf { it.isNotBlank() }
+                    ).joinToString(" • ")
+
+                    if (locationLine.isNotBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.LocationOn,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Stadium & City",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = locationLine,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    TeamOriginReviewRow(
+                        roleLabel = "HOME TEAM",
+                        team = tip.match.homeTeam,
+                        match = tip.match,
+                        accent = TurfEmerald
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    TeamOriginReviewRow(
+                        roleLabel = "AWAY TEAM",
+                        team = tip.match.awayTeam,
+                        match = tip.match,
+                        accent = SkyOddsBlue
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun TeamOriginReviewRow(
+    roleLabel: String,
+    team: TeamInfo,
+    match: MatchEventItem,
+    accent: Color
+) {
+    val formRatio = estimateFormRatio(team.recordSummary)
+    val teamCountry = team.originCountry ?: match.originCountry
+    val teamCountryCode = team.originCountryCode ?: match.originCountryCode
+    val teamLeague = team.domesticLeagueName ?: match.leagueName
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            TeamCrestLogo(team = team, size = 36.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CountryCodePill(
+                        countryCode = teamCountryCode,
+                        accent = accent
+                    )
+                    Text(
+                        text = "$roleLabel • $teamCountry",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = team.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "From League: $teamLeague",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                team.standingSummary?.takeIf { it.isNotBlank() }?.let { standing ->
+                    Text(
+                        text = "Table: $standing",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "Record",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = team.recordSummary ?: "N/A",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        team.recentForm?.takeIf { it.isNotBlank() }?.let { formStr ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    text = "Recent Form:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                formStr.takeLast(5).forEach { ch ->
+                    val (badgeColor, label) = when (ch.uppercaseChar()) {
+                        'W' -> TurfEmerald to "W"
+                        'D' -> ChampionshipGold to "D"
+                        'L' -> LiveCrimson to "L"
+                        else -> MaterialTheme.colorScheme.outline to ch.toString()
+                    }
+                    Surface(
+                        color = badgeColor.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(4.dp),
+                        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = badgeColor,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        LinearProgressIndicator(
+            progress = { formRatio },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(999.dp)),
+            color = accent,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        )
+    }
+}
+
+private fun estimateFormRatio(record: String?): Float {
+    if (record.isNullOrBlank()) return 0.5f
+    val parts = record.split("-").mapNotNull { it.trim().toIntOrNull() }
+    if (parts.size < 2) return 0.5f
+    val wins = parts[0]
+    val draws = if (parts.size >= 3) parts[1] else 0
+    val losses = if (parts.size >= 3) parts[2] else parts[1]
+    val total = (wins + draws + losses).coerceAtLeast(1)
+    return ((wins + draws * 0.4f) / total.toFloat()).coerceIn(0.15f, 0.95f)
 }

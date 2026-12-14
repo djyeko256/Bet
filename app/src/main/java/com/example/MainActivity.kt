@@ -81,10 +81,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (::viewModel.isInitialized) {
+            viewModel.setForegroundActive(true)
+        }
+    }
+
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && ::viewModel.isInitialized) {
-            viewModel.lockAllVipPackages()
+        if (::viewModel.isInitialized) {
+            viewModel.setForegroundActive(false)
+            if (!isChangingConfigurations) {
+                viewModel.lockAllVipPackages()
+            }
         }
     }
 }

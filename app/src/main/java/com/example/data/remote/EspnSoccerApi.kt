@@ -18,6 +18,11 @@ interface EspnSoccerApi {
         @Query("dates") dates: String? = null
     ): EspnScoreboardResponse
 
+    @GET("all/teams/{teamId}")
+    suspend fun getTeamProfile(
+        @Path("teamId") teamId: String
+    ): EspnTeamProfileResponse
+
     companion object {
         private const val BASE_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/"
 
@@ -48,11 +53,33 @@ data class EspnScoreboardResponse(
 )
 
 @JsonClass(generateAdapter = true)
+data class EspnTeamProfileResponse(
+    val team: EspnTeamProfile? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class EspnTeamProfile(
+    val id: String? = null,
+    val displayName: String? = null,
+    val location: String? = null,
+    val standingSummary: String? = null,
+    val defaultLeague: EspnLeague? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class EspnLeague(
     val id: String? = null,
     val name: String? = null,
+    val shortName: String? = null,
     val abbreviation: String? = null,
     val slug: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class EspnSeason(
+    val year: Int? = null,
+    val slug: String? = null,
+    val displayName: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -61,6 +88,8 @@ data class EspnEvent(
     val date: String? = null,
     val name: String? = null,
     val shortName: String? = null,
+    val league: EspnLeague? = null,
+    val season: EspnSeason? = null,
     val competitions: List<EspnCompetition>? = null,
     val status: EspnStatus? = null
 )
@@ -69,6 +98,7 @@ data class EspnEvent(
 data class EspnCompetition(
     val id: String? = null,
     val date: String? = null,
+    val altGameNote: String? = null,
     val venue: EspnVenue? = null,
     val competitors: List<EspnCompetitor>? = null,
     val status: EspnStatus? = null,
@@ -78,7 +108,14 @@ data class EspnCompetition(
 
 @JsonClass(generateAdapter = true)
 data class EspnVenue(
-    val fullName: String? = null
+    val fullName: String? = null,
+    val address: EspnAddress? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class EspnAddress(
+    val city: String? = null,
+    val country: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -87,6 +124,7 @@ data class EspnCompetitor(
     val homeAway: String? = null,
     val score: String? = null,
     val winner: Boolean? = null,
+    val form: String? = null,
     val team: EspnTeam? = null,
     val records: List<EspnRecord>? = null,
     val statistics: List<EspnStatistic>? = null
@@ -95,6 +133,7 @@ data class EspnCompetitor(
 @JsonClass(generateAdapter = true)
 data class EspnTeam(
     val id: String? = null,
+    val location: String? = null,
     val displayName: String? = null,
     val shortDisplayName: String? = null,
     val abbreviation: String? = null,
